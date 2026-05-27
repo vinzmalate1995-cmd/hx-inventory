@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HX Inventory</title>
+<meta name="description" content="Product Inventory Manager with Barcode Scanner">
+<meta name="theme-color" content="#185FA5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HX Inventory">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f0f4f8;--surface:#fff;--surface2:#f7f9fb;--border:#e2e8f0;
+  --text:#1a202c;--text2:#4a5568;--text3:#a0aec0;
+  --blue:#185FA5;--blue-light:#E6F1FB;--blue-dark:#0C447C;
+  --green:#27500A;--green-light:#EAF3DE;
+  --amber:#633806;--amber-light:#FAEEDA;
+  --pink:#72243E;--pink-light:#FBEAF0;
+  --red:#A32D2D;--radius:12px;--radius-sm:8px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1117;--surface:#1a1d27;--surface2:#242736;--border:#2d3148;
+    --text:#f0f4f8;--text2:#a0aec0;--text3:#4a5568;
+    --blue-light:#0C447C;--blue-dark:#85B7EB;
+    --green-light:#173404;--green:#C0DD97;
+    --amber-light:#412402;--amber:#FAC775;
+    --pink-light:#4B1528;--pink:#F4C0D1;
+  }
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+#app{display:flex;flex-direction:column;height:100vh;max-width:480px;margin:0 auto;background:var(--bg)}
+.header{background:var(--blue);color:#fff;padding:16px 20px 12px;padding-top:calc(16px + env(safe-area-inset-top));flex-shrink:0}
+.header h1{font-size:18px;font-weight:600;letter-spacing:-0.3px}
+.header p{font-size:12px;opacity:0.75;margin-top:2px}
+.content{flex:1;overflow-y:auto;padding:16px;padding-bottom:80px}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--surface);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border:none;background:none;color:var(--text3);font-size:10px;cursor:pointer;transition:color .15s}
+.nav-btn svg{width:22px;height:22px;stroke-width:1.8;stroke:currentColor;fill:none}
+.nav-btn.active{color:var(--blue)}
+.panel{display:none}
+.panel.active{display:block}
+
+/* Search */
+.search-wrap{position:relative;margin-bottom:14px}
+.search-wrap input{width:100%;padding:12px 44px 12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:15px;color:var(--text);outline:none}
+.search-wrap input:focus{border-color:var(--blue)}
+.search-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--text3)}
+.search-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* Cards */
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:14px;margin-bottom:10px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.card-barcode{font-size:11px;color:var(--text3);font-family:monospace;margin-bottom:4px}
+.card-name{font-size:15px;font-weight:600;color:var(--text);margin-bottom:10px;line-height:1.3}
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.price-item{background:var(--surface2);border-radius:var(--radius-sm);padding:8px 10px}
+.price-item .lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px}
+.price-item .val{font-size:15px;font-weight:600;color:var(--text)}
+.price-item.retail .val{color:var(--blue)}
+.price-item.cost .val{color:var(--text2)}
+.price-item.wholesale .val{color:var(--green)}
+.price-item.stock .val{color:var(--amber)}
+.card-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{font-size:11px;padding:3px 8px;border-radius:20px;background:var(--blue-light);color:var(--blue-dark)}
+.badge.supplier{background:var(--surface2);color:var(--text2)}
+.card-actions{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.btn{padding:9px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:none;display:flex;align-items:center;gap:5px;transition:opacity .15s}
+.btn:active{opacity:0.7}
+.btn-primary{background:var(--blue);color:#fff;flex:1;justify-content:center}
+.btn-outline{background:var(--surface2);color:var(--text2);border:1px solid var(--border);flex:1;justify-content:center}
+.btn-danger{background:#FCEBEB;color:var(--red);border:1px solid #F7C1C1}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.empty{text-align:center;padding:48px 20px;color:var(--text3)}
+.empty svg{width:48px;height:48px;stroke:var(--text3);fill:none;stroke-width:1.5;margin-bottom:12px}
+.empty p{font-size:14px}
+
+/* Scanner */
+.scanner-container{background:#000;border-radius:var(--radius);overflow:hidden;position:relative;aspect-ratio:4/3;margin-bottom:14px}
+#video{width:100%;height:100%;object-fit:cover;display:none}
+.scanner-ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.scanner-frame{width:220px;height:80px;border:2px solid #fff;border-radius:8px;position:relative;overflow:hidden}
+.scanner-beam{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#3b82f6,transparent);animation:beam 1.5s ease-in-out infinite}
+@keyframes beam{0%,100%{top:0}50%{top:76px}}
+.scanner-hint{color:#fff;font-size:12px;margin-top:14px;opacity:0.8;text-align:center;padding:0 20px}
+.scanner-placeholder{display:flex;flex-direction:column;align-items:center;padding:32px 20px;color:rgba(255,255,255,0.5)}
+.scanner-placeholder svg{width:48px;height:48px;stroke:currentColor;fill:none;stroke-width:1.5;margin-bottom:10px}
+.scanner-placeholder p{font-size:13px;text-align:center}
+
+/* Form */
+.form-section{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;margin-bottom:12px}
+.form-section h3{font-size:13px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:14px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:5px}
+.field input,.field select{width:100%;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--text);outline:none;-webkit-appearance:none}
+.field input:focus,.field select:focus{border-color:var(--blue);background:var(--surface)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.barcode-field{display:flex;gap:8px}
+.barcode-field input{flex:1}
+.barcode-field button{padding:11px 14px;background:var(--blue-light);color:var(--blue);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-size:18px;display:flex;align-items:center}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:14px}
+.stat-card .num{font-size:26px;font-weight:700;color:var(--text)}
+.stat-card .lbl{font-size:12px;color:var(--text3);margin-top:2px}
+
+/* List */
+.list-item{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:background .1s}
+.list-item:first-child{border-radius:var(--radius) var(--radius) 0 0}
+.list-item:last-child{border-radius:0 0 var(--radius) var(--radius);border-bottom:none}
+.list-item:only-child{border-radius:var(--radius)}
+.list-item:active{background:var(--surface2)}
+.list-item-icon{width:40px;height:40px;border-radius:10px;background:var(--blue-light);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.list-item-icon svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:2}
+.list-item-info{flex:1;min-width:0}
+.list-item-name{font-size:14px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-item-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.list-item-price{font-size:15px;font-weight:700;color:var(--blue);flex-shrink:0}
+.list-wrap{border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;margin-bottom:10px}
+
+/* Bottom sheet modal */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:flex-end}
+.sheet-bg.open{display:flex}
+.sheet{background:var(--surface);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:480px;margin:0 auto;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow-y:auto}
+.sheet-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+.sheet h3{font-size:17px;font-weight:600;margin-bottom:16px}
+.sheet-actions{display:flex;gap:8px;margin-top:16px}
+
+/* Toast */
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom) + 10px);left:50%;transform:translateX(-50%) translateY(10px);background:#1a202c;color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:500;z-index:300;opacity:0;transition:all .25s;white-space:nowrap;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Install banner */
+.install-banner{background:var(--blue);color:#fff;padding:12px 16px;border-radius:var(--radius);margin-bottom:14px;display:flex;align-items:center;gap:12px}
+.install-banner p{flex:1;font-size:13px;line-height:1.4}
+.install-banner button{background:#fff;color:var(--blue);border:none;padding:8px 14px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.install-banner .close-btn{background:none;color:#fff;opacity:0.7;padding:4px;cursor:pointer;border:none;font-size:18px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1>📦 HX Inventory</h1>
+    <p id="header-sub">Loading...</p>
+  </div>
+
+  <div class="content" id="main-content">
+
+    <!-- SEARCH PANEL -->
+    <div id="panel-search" class="panel active">
+      <div id="install-banner" class="install-banner" style="display:none">
+        <p>Install this app on your phone for offline use!</p>
+        <button onclick="installApp()">Install</button>
+        <button class="close-btn" onclick="document.getElementById('install-banner').style.display='none'">✕</button>
+      </div>
+      <div class="search-wrap">
+        <input id="search-input" type="search" placeholder="Search product or barcode..." oninput="doSearch()" autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="search-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></div>
+      </div>
+      <div id="search-results">
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <p>Search by product name,<br>barcode, or category</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCANNER PANEL -->
+    <div id="panel-scan" class="panel">
+      <div class="scanner-container">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="scanner-ui" id="scanner-ui">
+          <div class="scanner-placeholder" id="scanner-placeholder">
+            <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+            <p>Tap Start Camera to scan barcode</p>
+          </div>
+          <div id="scan-active-ui" style="display:none;align-items:center;justify-content:center;flex-direction:column;width:100%;height:100%">
+            <div class="scanner-frame"><div class="scanner-beam"></div></div>
+            <p class="scanner-hint">Align barcode within the frame</p>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <button class="btn btn-primary" id="cam-btn" onclick="toggleCamera()">
+          <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          Start Camera
+        </button>
+      </div>
+      <div class="form-section" style="margin-bottom:14px">
+        <h3>Manual Barcode Entry</h3>
+        <div style="display:flex;gap:8px">
+          <input id="manual-bc" type="text" placeholder="Type barcode here..." style="flex:1;padding:11px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--text);outline:none">
+          <button class="btn btn-primary" onclick="manualSearch()" style="flex:none;padding:11px 18px">Look up</button>
+        </div>
+      </div>
+      <div id="scan-result"></div>
+    </div>
+
+    <!-- ADD PANEL -->
+    <div id="panel-add" class="panel">
+      <div class="form-section">
+        <h3>Barcode</h3>
+        <div class="field">
+          <label>Unit Barcode *</label>
+          <div class="barcode-field">
+            <input id="f-barcode" type="text" placeholder="e.g. 000000041833" autocomplete="off">
+            <button onclick="scanForField()" title="Scan barcode">
+              <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="form-section">
+        <h3>Product Info</h3>
+        <div class="field">
+          <label>Product Name *</label>
+          <input id="f-name" type="text" placeholder="e.g. HX LXM L06 OTG FLASHDRIVE 16GB">
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <input id="f-category" type="text" placeholder="e.g. 12 - MEMORY CARD/FL">
+        </div>
+        <div class="field">
+          <label>Supplier</label>
+          <input id="f-supplier" type="text" placeholder="e.g. HAIDA FIGURES TEC">
+        </div>
+      </div>
+      <div class="form-section">
+        <h3>Pricing</h3>
+        <div class="field-row">
+          <div class="field">
+            <label>Cost (₱)</label>
+            <input id="f-cost" type="number" placeholder="0.00" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label>Wholesale (₱)</label>
+            <input id="f-wholesale" type="number" placeholder="0.00" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Retail Price (₱)</label>
+            <input id="f-retail" type="number" placeholder="0.00" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label>Inventory Count</label>
+            <input id="f-inv" type="number" placeholder="0" inputmode="numeric">
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveProduct()" style="width:100%;padding:14px;font-size:15px;border-radius:var(--radius)">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Save Product
+      </button>
+    </div>
+
+    <!-- ALL ITEMS PANEL -->
+    <div id="panel-list" class="panel">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="num" id="s-total">0</div><div class="lbl">Total Products</div></div>
+        <div class="stat-card"><div class="num" id="s-cats">0</div><div class="lbl">Categories</div></div>
+        <div class="stat-card"><div class="num" id="s-stock">0</div><div class="lbl">Total Stock</div></div>
+        <div class="stat-card"><div class="num" id="s-value">₱0</div><div class="lbl">Inventory Value</div></div>
+      </div>
+      <div style="margin-bottom:10px">
+        <input id="list-filter" type="search" placeholder="Filter products..." style="width:100%;padding:11px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:14px;color:var(--text);outline:none" oninput="renderList()">
+      </div>
+      <div id="list-container"></div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-search" onclick="showPanel('search')">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      Search
+    </button>
+    <button class="nav-btn" id="nav-scan" onclick="showPanel('scan')">
+      <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><rect x="7" y="7" width="10" height="10"/></svg>
+      Scanner
+    </button>
+    <button class="nav-btn" id="nav-add" onclick="showPanel('add')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      Add
+    </button>
+    <button class="nav-btn" id="nav-list" onclick="showPanel('list')">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      All Items
+    </button>
+  </nav>
+</div>
+
+<!-- EDIT SHEET -->
+<div class="sheet-bg" id="edit-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>Edit Product</h3>
+    <div class="field"><label>Barcode</label><input id="e-barcode" type="text" readonly style="opacity:0.5"></div>
+    <div class="field"><label>Name *</label><input id="e-name" type="text"></div>
+    <div class="field"><label>Category</label><input id="e-category" type="text"></div>
+    <div class="field"><label>Supplier</label><input id="e-supplier" type="text"></div>
+    <div class="field-row">
+      <div class="field"><label>Cost (₱)</label><input id="e-cost" type="number" inputmode="decimal"></div>
+      <div class="field"><label>Wholesale (₱)</label><input id="e-wholesale" type="number" inputmode="decimal"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Retail (₱)</label><input id="e-retail" type="number" inputmode="decimal"></div>
+      <div class="field"><label>Stock</label><input id="e-inv" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-outline" onclick="closeSheet()">Cancel</button>
+      <button class="btn btn-primary" onclick="updateProduct()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM SHEET -->
+<div class="sheet-bg" id="delete-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>Delete Product?</h3>
+    <p id="delete-name" style="color:var(--text2);font-size:14px;margin-bottom:4px"></p>
+    <p style="color:var(--text3);font-size:13px">This action cannot be undone.</p>
+    <div class="sheet-actions">
+      <button class="btn btn-outline" onclick="closeSheet()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
+<script>
+let products = JSON.parse(localStorage.getItem('hx_products') || 'null');
+if(!products){
+  products=[
+    {barcode:'000000041833',name:'HX LXM L06 OTG FLASHDRIVE 16GB',category:'12 - MEMORY CARD/FL',supplier:'HAIDA FIGURES TEC',cost:400,wholesale:600,retail:649,inv:11},
+    {barcode:'000000041837',name:'HX LXM L07 OTG FLASHDRIVE 16GB',category:'12 - MEMORY CARD/FL',supplier:'HAIDA FIGURES TEC',cost:400,wholesale:600,retail:649,inv:12},
+    {barcode:'000000042066',name:'HX ORIG BATT 4C',category:'09 - CP BATTERY',supplier:'HAIDA FIGURES TEC',cost:100.50,wholesale:120,retail:239,inv:8},
+    {barcode:'000000042145',name:'HX ORIG BATT 4L',category:'09 - CP BATTERY',supplier:'HAIDA FIGURES TEC',cost:99,wholesale:165,retail:299,inv:5},
+    {barcode:'000000041835',name:'HX LXM L06 OTG FLASHDRIVE 64GB',category:'12 - MEMORY CARD/FL',supplier:'HAIDA FIGURES TEC',cost:756.50,wholesale:1000,retail:1249,inv:9},
+    {barcode:'000000041838',name:'HX LXM L07 OTG FLASHDRIVE 32GB',category:'12 - MEMORY CARD/FL',supplier:'HAIDA FIGURES TEC',cost:637.50,wholesale:750,retail:899,inv:10},
+    {barcode:'000000042144',name:'HX ORIG BATT 4U',category:'09 - CP BATTERY',supplier:'HAIDA FIGURES TEC',cost:90,wholesale:150,retail:269,inv:3}
+  ];
+  save();
+}
+
+let codeReader=null, camOn=false, editBarcode=null, deleteBarcode=null, scanTarget=null, deferredPrompt=null;
+
+function save(){
+  localStorage.setItem('hx_products',JSON.stringify(products));
+  updateHeader();
+}
+
+function updateHeader(){
+  document.getElementById('header-sub').textContent = products.length+' products in inventory';
+}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+function showPanel(p){
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('panel-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if(p!=='scan') stopCamera();
+  if(p==='list') renderList();
+  window.scrollTo(0,0);
+}
+
+function productCard(p, showActions=true){
+  return `<div class="card">
+    <div class="card-barcode">${p.barcode}</div>
+    <div class="card-name">${p.name}</div>
+    <div class="price-grid">
+      <div class="price-item cost"><div class="lbl">Cost</div><div class="val">₱${(+p.cost).toFixed(2)}</div></div>
+      <div class="price-item wholesale"><div class="lbl">Wholesale</div><div class="val">₱${(+p.wholesale).toFixed(2)}</div></div>
+      <div class="price-item retail"><div class="lbl">Retail</div><div class="val">₱${(+p.retail).toFixed(2)}</div></div>
+      <div class="price-item stock"><div class="lbl">In Stock</div><div class="val">${p.inv} pcs</div></div>
+    </div>
+    <div class="card-meta">
+      <span class="badge">${p.category}</span>
+      <span class="badge supplier">${p.supplier}</span>
+    </div>
+    ${showActions?`<div class="card-actions">
+      <button class="btn btn-outline" onclick="openEdit('${p.barcode}')">
+        <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit
+      </button>
+      <button class="btn btn-danger" onclick="openDelete('${p.barcode}')">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+      </button>
+    </div>`:''}
+  </div>`;
+}
+
+function doSearch(){
+  const q=document.getElementById('search-input').value.trim().toLowerCase();
+  const el=document.getElementById('search-results');
+  if(!q){
+    el.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg><p>Search by product name,<br>barcode, or category</p></div>`;
+    return;
+  }
+  const found=products.filter(p=>p.barcode.includes(q)||p.name.toLowerCase().includes(q)||p.category.toLowerCase().includes(q)||p.supplier.toLowerCase().includes(q));
+  if(!found.length){
+    el.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg><p>No products found for<br>"${q}"</p></div>`;
+    return;
+  }
+  el.innerHTML=found.map(p=>productCard(p)).join('');
+}
+
+async function toggleCamera(){
+  if(camOn){stopCamera();return;}
+  const btn=document.getElementById('cam-btn');
+  btn.textContent='Stop Camera';
+  btn.style.background='#dc2626';
+  document.getElementById('video').style.display='block';
+  document.getElementById('scanner-placeholder').style.display='none';
+  document.getElementById('scan-active-ui').style.display='flex';
+  camOn=true;
+  try{
+    if(!window.ZXing) throw new Error('Library not loaded');
+    codeReader=new ZXing.BrowserMultiFormatReader();
+    await codeReader.decodeFromVideoDevice(null,'video',(result,err)=>{
+      if(result&&camOn){
+        const code=result.getText();
+        if(scanTarget==='add'){
+          stopCamera();
+          document.getElementById('f-barcode').value=code;
+          showPanel('add');
+          toast('Barcode scanned: '+code);
+          scanTarget=null;
+        } else {
+          lookupCode(code);
+        }
+      }
+    });
+  }catch(e){
+    stopCamera();
+    toast('Camera not available. Use manual entry.');
+  }
+}
+
+function stopCamera(){
+  if(codeReader){try{codeReader.reset();}catch(e){}}
+  codeReader=null; camOn=false;
+  const v=document.getElementById('video');
+  if(v){v.style.display='none';if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null;}}
+  const ph=document.getElementById('scanner-placeholder');
+  const au=document.getElementById('scan-active-ui');
+  if(ph)ph.style.display='flex';
+  if(au)au.style.display='none';
+  const btn=document.getElementById('cam-btn');
+  if(btn){btn.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg> Start Camera';btn.style.background='';}
+}
+
+function lookupCode(code){
+  const found=products.find(p=>p.barcode===code);
+  const el=document.getElementById('scan-result');
+  if(found){
+    el.innerHTML=productCard(found);
+    toast('Product found!');
+  } else {
+    el.innerHTML=`<div class="card">
+      <div class="card-barcode">${code}</div>
+      <div class="card-name" style="color:var(--text3)">Product not in database</div>
+      <button class="btn btn-primary" onclick="prefillAdd('${code}')" style="margin-top:8px;width:100%;justify-content:center">
+        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add this product
+      </button>
+    </div>`;
+    toast('Product not found — tap to add');
+  }
+}
+
+function manualSearch(){
+  const code=document.getElementById('manual-bc').value.trim();
+  if(!code){toast('Enter a barcode first');return;}
+  lookupCode(code);
+}
+
+function prefillAdd(barcode){
+  document.getElementById('f-barcode').value=barcode;
+  showPanel('add');
+}
+
+function scanForField(){
+  scanTarget='add';
+  showPanel('scan');
+  setTimeout(()=>toggleCamera(),300);
+}
+
+function saveProduct(){
+  const b=document.getElementById('f-barcode').value.trim();
+  const n=document.getElementById('f-name').value.trim();
+  if(!b||!n){toast('Barcode and Name are required!');return;}
+  if(products.find(p=>p.barcode===b)){toast('Barcode already exists. Edit instead.');return;}
+  products.unshift({
+    barcode:b,name:n,
+    category:document.getElementById('f-category').value.trim()||'Uncategorized',
+    supplier:document.getElementById('f-supplier').value.trim()||'—',
+    cost:parseFloat(document.getElementById('f-cost').value)||0,
+    wholesale:parseFloat(document.getElementById('f-wholesale').value)||0,
+    retail:parseFloat(document.getElementById('f-retail').value)||0,
+    inv:parseInt(document.getElementById('f-inv').value)||0
+  });
+  save();
+  ['f-barcode','f-name','f-category','f-supplier','f-cost','f-wholesale','f-retail','f-inv'].forEach(id=>document.getElementById(id).value='');
+  toast('Product saved!');
+  showPanel('list');
+}
+
+function renderList(){
+  const q=(document.getElementById('list-filter').value||'').toLowerCase();
+  const filtered=q?products.filter(p=>p.name.toLowerCase().includes(q)||p.barcode.includes(q)||p.category.toLowerCase().includes(q)):products;
+  const cats=new Set(products.map(p=>p.category));
+  const stock=products.reduce((a,p)=>a+Number(p.inv),0);
+  const val=products.reduce((a,p)=>a+(Number(p.retail)*Number(p.inv)),0);
+  document.getElementById('s-total').textContent=products.length;
+  document.getElementById('s-cats').textContent=cats.size;
+  document.getElementById('s-stock').textContent=stock;
+  document.getElementById('s-value').textContent='₱'+Math.round(val).toLocaleString();
+  const el=document.getElementById('list-container');
+  if(!filtered.length){el.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 00-2 2v6a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg><p>No products found</p></div>`;return;}
+  el.innerHTML=`<div class="list-wrap">${filtered.map(p=>`
+    <div class="list-item" onclick="openEdit('${p.barcode}')">
+      <div class="list-item-icon"><svg viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 00-2 2v6a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg></div>
+      <div class="list-item-info">
+        <div class="list-item-name">${p.name}</div>
+        <div class="list-item-sub">${p.barcode} · Stock: ${p.inv}</div>
+      </div>
+      <div class="list-item-price">₱${(+p.retail).toLocaleString()}</div>
+    </div>`).join('')}</div>`;
+}
+
+function openEdit(barcode){
+  const p=products.find(x=>x.barcode===barcode);
+  if(!p)return;
+  editBarcode=barcode;
+  document.getElementById('e-barcode').value=p.barcode;
+  document.getElementById('e-name').value=p.name;
+  document.getElementById('e-category').value=p.category;
+  document.getElementById('e-supplier').value=p.supplier;
+  document.getElementById('e-cost').value=p.cost;
+  document.getElementById('e-wholesale').value=p.wholesale;
+  document.getElementById('e-retail').value=p.retail;
+  document.getElementById('e-inv').value=p.inv;
+  document.getElementById('edit-sheet').classList.add('open');
+}
+
+function openDelete(barcode){
+  deleteBarcode=barcode;
+  const p=products.find(x=>x.barcode===barcode);
+  document.getElementById('delete-name').textContent=p?p.name:'';
+  document.getElementById('delete-sheet').classList.add('open');
+}
+
+function confirmDelete(){
+  products=products.filter(p=>p.barcode!==deleteBarcode);
+  save(); closeSheet(); renderList(); doSearch();
+  toast('Product deleted');
+}
+
+function updateProduct(){
+  const idx=products.findIndex(x=>x.barcode===editBarcode);
+  if(idx<0)return;
+  products[idx]={
+    barcode:editBarcode,
+    name:document.getElementById('e-name').value.trim(),
+    category:document.getElementById('e-category').value.trim(),
+    supplier:document.getElementById('e-supplier').value.trim(),
+    cost:parseFloat(document.getElementById('e-cost').value)||0,
+    wholesale:parseFloat(document.getElementById('e-wholesale').value)||0,
+    retail:parseFloat(document.getElementById('e-retail').value)||0,
+    inv:parseInt(document.getElementById('e-inv').value)||0
+  };
+  save(); closeSheet(); renderList(); doSearch();
+  toast('Product updated!');
+}
+
+function closeSheet(){
+  document.querySelectorAll('.sheet-bg').forEach(x=>x.classList.remove('open'));
+  editBarcode=null; deleteBarcode=null;
+}
+
+document.querySelectorAll('.sheet-bg').forEach(el=>{
+  el.addEventListener('click',function(e){if(e.target===this)closeSheet();});
+});
+
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredPrompt=e;
+  document.getElementById('install-banner').style.display='flex';
+});
+
+function installApp(){
+  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>{deferredPrompt=null;document.getElementById('install-banner').style.display='none';});}
+}
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+updateHeader();
+</script>
+</body>
+</html>
